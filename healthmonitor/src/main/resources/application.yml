@@ -2,7 +2,7 @@ spring:
   application:
     name: healthmonitor
   datasource:
-    url: jdbc:mysql://localhost:3306/rpm_db?useSSL=false&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/rpm_db?createDatabaseIfNotExist=true&useSSL=false&serverTimezone=UTC
     username: root
     password: SYSTEM
   jpa:
@@ -10,7 +10,7 @@ spring:
       ddl-auto: update
     properties:
       hibernate:
-        dialect: org.hibernate.dialect.MySQL8Dialect
+        dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
     show-sql: true
 
