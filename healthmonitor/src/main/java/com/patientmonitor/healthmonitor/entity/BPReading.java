@@ -15,6 +15,9 @@ import java.time.LocalDateTime;
         name = "bp_readings",
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = {"patient_id", "submission_local_date", "window_type"})
+        },
+        indexes = {
+                @Index(name = "idx_readings_duplicate_check", columnList = "patient_id, submission_local_date, window_type")
         }
 )
 @Getter

@@ -13,6 +13,9 @@ import java.time.LocalDate;
         name = "daily_adherence_summary",
         uniqueConstraints = {
                 @UniqueConstraint(columnNames = {"patient_id", "summary_date"})
+        },
+        indexes = {
+                @Index(name = "idx_patient_summary_date", columnList = "patient_id, summary_date DESC")
         }
 )
 @Getter
