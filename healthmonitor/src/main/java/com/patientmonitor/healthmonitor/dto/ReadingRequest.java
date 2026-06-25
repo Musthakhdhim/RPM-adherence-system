@@ -8,7 +8,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.time.LocalDateTime;
+
+import java.time.OffsetDateTime;
 
 @Getter
 @Setter
@@ -20,7 +21,7 @@ public class ReadingRequest {
     private String patientUuid;
 
     @NotNull(message = "Reading timestamp is required")
-    private LocalDateTime readingTimestamp;
+    private OffsetDateTime readingTimestamp;
 
     @NotNull(message = "Systolic is required")
     @Min(value = 60, message = "Systolic must be between 60 and 250")

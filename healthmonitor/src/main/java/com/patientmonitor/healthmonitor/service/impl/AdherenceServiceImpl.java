@@ -2,21 +2,29 @@ package com.patientmonitor.healthmonitor.service.impl;
 
 import com.patientmonitor.healthmonitor.dto.AdherenceReportResponse;
 import com.patientmonitor.healthmonitor.dto.ReadingRequest;
+import com.patientmonitor.healthmonitor.dto.ReadingResponse;
 import com.patientmonitor.healthmonitor.entity.*;
+import com.patientmonitor.healthmonitor.exception.DuplicateReadingException;
+import com.patientmonitor.healthmonitor.exception.InvalidSubmissionWindowException;
+import com.patientmonitor.healthmonitor.exception.PatientNotActiveException;
+import com.patientmonitor.healthmonitor.exception.PatientNotFoundException;
 import com.patientmonitor.healthmonitor.repository.BPReadingRepository;
 import com.patientmonitor.healthmonitor.repository.DailyAdherenceSummaryRepository;
 import com.patientmonitor.healthmonitor.repository.PatientRepository;
 import com.patientmonitor.healthmonitor.service.AdherenceService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.modelmapper.ModelMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -27,6 +35,7 @@ public class AdherenceServiceImpl implements AdherenceService {
     private final PatientRepository patientRepository;
     private final BPReadingRepository bpReadingRepository;
     private final DailyAdherenceSummaryRepository summaryRepository;
+    private final ModelMapper modelMapper;
 
     private static final int MORNING_START = 6;
     private static final int MORNING_END = 12;
@@ -34,46 +43,50 @@ public class AdherenceServiceImpl implements AdherenceService {
     private static final int EVENING_END = 22;
 
     @Transactional
-    public BPReading submitReading(ReadingRequest request) {
+    public ReadingResponse submitReading(ReadingRequest request) {
 
         Patient patient = patientRepository.findByUuid(request.getPatientUuid())
-                .orElseThrow(() -> new RuntimeException("Patient not found with UUID: " + request.getPatientUuid()));
+                .orElseThrow(() -> new PatientNotFoundException("Patient not found with UUID: " + request.getPatientUuid()));
 
         if (patient.getStatus() != PatientStatus.ACTIVE) {
-            throw new RuntimeException("Patient is not ACTIVE. Current status: " + patient.getStatus());
+            throw new PatientNotActiveException(
+                    "Patient is not ACTIVE. Current status: " + patient.getStatus()
+            );
         }
 
-        //-> for converting localtim e to UTC
-        LocalDateTime clientLocalTime = request.getReadingTimestamp();
+        OffsetDateTime incomingTimestamp = request.getReadingTimestamp();
+
+        OffsetDateTime utcTimestamp = incomingTimestamp.withOffsetSameInstant(ZoneOffset.UTC);
+
         String timezoneOffset = patient.getTimezoneOffset();
         ZoneOffset zoneOffset = ZoneOffset.of(timezoneOffset);
-        LocalDateTime utcTime = clientLocalTime.atOffset(zoneOffset)
-                .withOffsetSameInstant(ZoneOffset.UTC)
+        LocalDateTime patientLocalTime = utcTimestamp.atZoneSameInstant(ZoneOffset.UTC)
+                .withZoneSameInstant(zoneOffset)
                 .toLocalDateTime();
 
-        int hour = clientLocalTime.getHour();
+        int hour = patientLocalTime.getHour();
         WindowType windowType;
         if (hour >= MORNING_START && hour < MORNING_END) {
             windowType = WindowType.MORNING;
         } else if (hour >= EVENING_START && hour < EVENING_END) {
             windowType = WindowType.EVENING;
         } else {
-            throw new RuntimeException("Reading timestamp is outside submission windows (6 AM - 12 PM or 6 PM - 10 PM)");
+            throw new InvalidSubmissionWindowException("Reading timestamp is outside submission windows (6 AM - 12 PM or 6 PM - 10 PM)");
         }
 
-        LocalDate localSubmissionDate = clientLocalTime.toLocalDate();
+        LocalDate localSubmissionDate = patientLocalTime.toLocalDate();
 
         boolean exists = bpReadingRepository.existsByPatientAndSubmissionLocalDateAndWindowType(
                 patient, localSubmissionDate, windowType
         );
         if (exists) {
-            throw new RuntimeException("Duplicate submission for patient " + patient.getUuid() +
-                    " on " + localSubmissionDate + " in " + windowType + " window");
+            throw new DuplicateReadingException("Duplicate submission for patient " + patient.getUuid() + " on " + localSubmissionDate + " in " + windowType + " window"
+            );
         }
 
         BPReading reading = new BPReading();
         reading.setPatient(patient);
-        reading.setReadingTimestampUtc(utcTime);
+        reading.setReadingTimestampUtc(utcTimestamp.toLocalDateTime());
         reading.setSubmissionLocalDate(localSubmissionDate);
         reading.setWindowType(windowType);
         reading.setSystolic(request.getSystolic());
@@ -86,7 +99,7 @@ public class AdherenceServiceImpl implements AdherenceService {
         log.info("Reading saved successfully for patient {} on {} in {} window",
                 patient.getUuid(), localSubmissionDate, windowType);
 
-        return savedReading;
+        return modelMapper.map(savedReading,ReadingResponse.class);
     }
 
     private void updateAdherenceSummary(Patient patient, LocalDate date, WindowType windowType) {
@@ -117,9 +130,9 @@ public class AdherenceServiceImpl implements AdherenceService {
     public AdherenceReportResponse getAdherenceReport(String patientUuid) {
 
         Patient patient = patientRepository.findByUuid(patientUuid)
-                .orElseThrow(() -> new RuntimeException("Patient not found with UUID: " + patientUuid));
+                .orElseThrow(() -> new PatientNotFoundException("Patient not found with UUID: " + patientUuid));
 
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
         LocalDate startDate = today.minusDays(30);
         LocalDate endDate = today.minusDays(1);
 
@@ -127,7 +140,7 @@ public class AdherenceServiceImpl implements AdherenceService {
             startDate = patient.getEnrollmentDate();
         }
 
-        var summaries = summaryRepository.findAllByPatientAndSummaryDateBetween(patient, startDate, endDate);
+        List<DailyAdherenceSummary> summaries = summaryRepository.findAllByPatientAndSummaryDateBetween(patient, startDate, endDate);
 
         int totalExpected = 0;
         int missed = 0;
@@ -151,9 +164,7 @@ public class AdherenceServiceImpl implements AdherenceService {
             current = current.plusDays(1);
         }
 
-        double adherencePercentage = totalExpected > 0
-                ? ((double) (totalExpected - missed) / totalExpected) * 100
-                : 0.0;
+        double adherencePercentage = totalExpected > 0 ? ((double) (totalExpected - missed) / totalExpected) * 100 : 0.0;
 
         DailyAdherenceSummary todaySummary = summaryRepository.findByPatientAndSummaryDate(patient, today)
                 .orElse(null);
