@@ -31,6 +31,7 @@ public class PatientRequest {
             regexp = "^[+-](0[0-9]|1[0-8]):[0-5][0-9]$",
             message = "Invalid timezone offset. Must be between -18:00 and +18:00, e.g., +05:30"
     )
+    @Schema(description = "Timezone offset defaiult= +05:30 for india)", defaultValue = "+05:30")
     private String timezoneOffset="+05:30";
 
     @NotNull(message = "Enrollment date is required")

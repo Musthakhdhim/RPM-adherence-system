@@ -28,7 +28,6 @@ public class AdherenceScheduler {
 
 //    @Scheduled(cron = "0 5 0 * * ?", zone = "UTC")
     @Scheduled(cron = "0 */1 * * * ?", zone = "UTC")
-
     @Transactional
     public void markMissedSubmissions() {
 
