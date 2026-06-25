@@ -17,7 +17,7 @@ import java.time.OffsetDateTime;
 @AllArgsConstructor
 public class ReadingRequest {
 
-    @NotNull(message = "Patient UUID is required")
+    @NotNull(message = "Patient UUID is required .")
     private String patientUuid;
 
     @NotNull(message = "Reading timestamp is required")

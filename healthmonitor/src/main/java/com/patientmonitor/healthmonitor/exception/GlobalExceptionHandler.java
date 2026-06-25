@@ -112,6 +112,19 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
     }
 
+    @ExceptionHandler(PatientAlreadyExistsException.class)
+    public ResponseEntity<ApiResponse<?>> handlePatientAlreadyExists(PatientAlreadyExistsException ex) {
+        log.error("Patient already exists: {}", ex.getMessage());
+        ApiResponse<?> response = ApiResponse.builder()
+                .success(false)
+                .message(ex.getMessage())
+                .data(null)
+                .statusCode(HttpStatus.CONFLICT.value())
+                .time(LocalDateTime.now())
+                .build();
+        return new ResponseEntity<>(response, HttpStatus.CONFLICT);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<?>> handleGenericException(Exception ex) {
         log.error("Unexpected error occurred: ", ex);

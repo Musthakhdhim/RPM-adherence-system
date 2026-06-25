@@ -21,7 +21,7 @@ public class Patient {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false, updatable = false, length = 36)
+    @Column(unique = true,  updatable = false, length = 36)
     private String uuid;
 
     @Column(nullable = false)

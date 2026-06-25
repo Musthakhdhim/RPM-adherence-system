@@ -49,9 +49,7 @@ public class AdherenceServiceImpl implements AdherenceService {
                 .orElseThrow(() -> new PatientNotFoundException("Patient not found with UUID: " + request.getPatientUuid()));
 
         if (patient.getStatus() != PatientStatus.ACTIVE) {
-            throw new PatientNotActiveException(
-                    "Patient is not ACTIVE. Current status: " + patient.getStatus()
-            );
+            throw new PatientNotActiveException("Patient is not ACTIVE. Current status: " + patient.getStatus());
         }
 
         OffsetDateTime incomingTimestamp = request.getReadingTimestamp();
@@ -171,7 +169,7 @@ public class AdherenceServiceImpl implements AdherenceService {
         Boolean isFullyAdherentToday = todaySummary != null && todaySummary.getIsFullyAdherent();
 
         String dateRange = startDate.format(DateTimeFormatter.ISO_LOCAL_DATE) +
-                " to " + endDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
+                " to :" + endDate.format(DateTimeFormatter.ISO_LOCAL_DATE);
 
         return new AdherenceReportResponse(
                 patientUuid,
